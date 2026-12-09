@@ -8,6 +8,12 @@
 # en apps/web — por eso el `cd ../..` antes de `npm ci`: esto es un workspace
 # de npm, así que la instalación necesita ver los package.json de los 3
 # niveles (raíz, apps/api, apps/web) igual que en Dockerfile/docker-compose.
+#
+# OJO (probado en diciembre 2026): la consola nueva de Amplify (Gen 2/3) NO
+# lee este archivo — precarga su propio build spec genérico y hay que
+# pisarlo a mano en "Customize build settings" (ver DEPLOYMENT.md, pasos
+# exactos). Se deja este archivo igual por si la consola lo soporta más
+# adelante, o para quien use la consola clásica de Amplify.
 version: 1
 applications:
   - appRoot: apps/web

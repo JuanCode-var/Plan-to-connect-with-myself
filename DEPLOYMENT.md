@@ -45,22 +45,34 @@ beta de uso personal no suele ser un problema.
 
 ### 2. apps/web en AWS Amplify
 
-Ya tenés el proyecto creado y conectado a GitHub — faltan 3 ajustes:
-
-1. **App settings → Build settings**: Amplify debería detectar el
-   `amplify.yml` de la raíz del repo (ya versionado) — confirmá que lo esté
-   usando en vez de un build spec autogenerado.
-2. **Environment variables** (App settings → Environment variables):
+1. **Create app → Continue with GitHub** → elegir el repo y la rama `main`.
+2. **Root directory**: dejar en `./` (la raíz del repo).
+3. **Framework**: se autodetecta como Vite — dejarlo así.
+4. **Customize build settings** (dentro de "Optional settings"): la consola
+   nueva de Amplify (Gen 2/3, probado en diciembre 2026) **no** lee el
+   `amplify.yml` de la raíz del repo — precarga un build spec genérico de
+   Vite de un solo paquete que no sirve para este monorepo. Hay que
+   sobrescribir a mano:
+   - **Install command**: `npm ci`
+   - **Build command**: `npm run build --workspace apps/web`
+   - **Output directory**: `apps/web/dist`
+5. **Environment variables** (ahí mismo o después en App settings):
    - `VITE_API_URL` = `https://<tu-servicio>.onrender.com/api` (la URL de
      Render del paso anterior + `/api` al final — ver
-     `apps/web/src/api/client.ts`).
-3. **Rewrites and redirects** (para que las rutas de React Router no den 404
-   al refrescar o entrar directo a una URL interna): agregar una regla
-   - Source: `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json)$)([^.]+$)/>`
-   - Target: `/index.html`
-   - Type: `200 (Rewrite)`
+     `apps/web/src/api/client.ts`). **No** marcarla como "Secret" — Vite la
+     incrusta en el JS public de todos modos, y marcarla como secreta puede
+     hacer que no llegue al build.
+6. **Create and deploy**.
 
-Deploy. Abrí la URL que te da Amplify, logueate y probá un par de rutas.
+No hace falta ninguna regla de rewrite/redirect para que las rutas de React
+Router no den 404 al refrescar: el front usa `HashRouter` (ver
+`apps/web/src/main.tsx`) específicamente porque esta consola de Amplify no
+expone un panel de "Rewrites and redirects" en ningún lado (se buscó en
+Settings, Domains y el buscador global de la consola, sin resultado) y el
+archivo `_redirects` estilo Netlify tampoco lo lee Amplify Hosting. Con
+HashRouter las URLs internas se ven con un `#` (ej. `.../#/tracker`) y el
+navegador nunca le pide esa ruta al servidor, así que no depende de ninguna
+configuración de hosting.
 
 **Actualizar**: cada `git push` a la rama conectada dispara un deploy nuevo
 en ambos lados automáticamente — no hace falta repetir estos pasos.
