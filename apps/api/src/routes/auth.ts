@@ -100,8 +100,10 @@ router.post("/forgot-password", async (req, res) => {
       },
     });
 
+    // "/#/..." (no "/...") — el front usa HashRouter (ver main.tsx), así que
+    // la ruta real que entiende el navegador va después del "#".
     const appUrl = process.env.APP_URL ?? "http://localhost:8080";
-    await sendPasswordResetEmail(user.email, `${appUrl}/reset-password?token=${token}`);
+    await sendPasswordResetEmail(user.email, `${appUrl}/#/reset-password?token=${token}`);
   }
 
   res.json({ message: "Si el email está registrado, te enviamos un enlace para recuperar tu contraseña." });

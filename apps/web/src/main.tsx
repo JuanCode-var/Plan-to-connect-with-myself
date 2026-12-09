@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { HashRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './lib/theme.tsx'
@@ -16,9 +16,15 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <ThemeProvider>
           <BackgroundProvider>
-            <BrowserRouter>
+            {/* HashRouter (no BrowserRouter): la consola nueva de AWS Amplify
+                (Gen 2/3) no expone un panel de rewrites/redirects para
+                servir index.html en rutas internas al refrescar — con
+                HashRouter el navegador nunca le pide esa ruta al servidor
+                (todo después del "#" es client-side), así que no hace
+                falta ninguna regla de servidor. */}
+            <HashRouter>
               <App />
-            </BrowserRouter>
+            </HashRouter>
           </BackgroundProvider>
         </ThemeProvider>
       </AuthProvider>
