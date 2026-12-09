@@ -1,0 +1,28 @@
+# Build spec de AWS Amplify Hosting para el monorepo — solo construye
+# apps/web (un sitio estático puro). apps/api NO se despliega acá: Amplify
+# Hosting sirve builds estáticos/SSR, no mantiene corriendo un servidor
+# Express con Prisma+Turso 24/7 — ver DEPLOYMENT.md, sección "AWS Amplify +
+# Render" para dónde corre la API.
+#
+# `appRoot: apps/web` hace que Amplify ejecute los comandos de abajo con cwd
+# en apps/web — por eso el `cd ../..` antes de `npm ci`: esto es un workspace
+# de npm, así que la instalación necesita ver los package.json de los 3
+# niveles (raíz, apps/api, apps/web) igual que en Dockerfile/docker-compose.
+version: 1
+applications:
+  - appRoot: apps/web
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - cd ../.. && npm ci
+        build:
+          commands:
+            - cd ../.. && npm run build --workspace apps/web
+      artifacts:
+        baseDirectory: dist
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - ../../node_modules/**/*

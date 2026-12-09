@@ -1,11 +1,78 @@
 # Desplegar Dr. Axón como beta pública
 
-Guía de referencia para llevar la app del `docker compose up` local (ver
-"Correrlo con Docker" en `README.md`) a un servidor real con dominio propio y
-HTTPS. Son pasos manuales, pensados para hacerse una sola vez (y repetirse
-cada vez que haga falta actualizar el servidor).
+Dos caminos documentados acá, elegí uno:
 
-## Antes de arrancar
+- **AWS Amplify + Render** (abajo): 100% gratis para arrancar, deploy
+  automático en cada push a `main`, sin servidor que mantener vos mismo.
+- **VPS + Docker** (más abajo, "Opción 2"): control total, ~$6-7/mes, requiere
+  mantener el servidor vos mismo (updates de SO, Docker, etc.).
+
+## Opción 1: AWS Amplify (web) + Render (api) — gratis
+
+Amplify Hosting sirve sitios estáticos/SSR, pero **no** mantiene corriendo un
+servidor Express con Prisma+Turso 24/7 — por eso el front (`apps/web`, un
+build de Vite) va en Amplify, y la API (`apps/api`) va en Render, que sí
+corre contenedores Docker persistentes y tiene free tier.
+
+### 1. apps/api en Render
+
+1. [render.com](https://render.com) → New → Web Service → conectar el mismo
+   repo de GitHub.
+2. **Root Directory**: dejar vacío (la raíz del repo) — el `Dockerfile` de
+   `apps/api` asume ese contexto para ver los 3 `package.json` del workspace
+   (ver comentario en `apps/api/Dockerfile`).
+3. **Dockerfile Path**: `apps/api/Dockerfile`.
+4. **Environment Variables** (Settings → Environment):
+   - `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` — las mismas credenciales de
+     Turso que usás en local (`apps/api/.env`).
+   - `SESSION_SECRET` — uno nuevo y propio, NUNCA el default de
+     `apps/api/src/lib/session.ts`. Generar uno con
+     `openssl rand -hex 32` o similar.
+   - `APP_URL` — la URL pública del front en Amplify (paso siguiente), para
+     que los links de "olvidé mi contraseña" apunten al lugar correcto.
+   - `RESEND_API_KEY`/`RESEND_FROM_ADDRESS` — opcionales, solo si querés
+     emails reales de recuperación de contraseña (ver `.env.example`).
+   - `ANTHROPIC_API_KEY` — opcional, solo si ya tenés key para la fase 3 del
+     agente de Insights.
+   - **No** definir `PORT`: Render lo inyecta solo y el código ya lo lee
+     (`process.env.PORT`, ver `apps/api/src/server.ts`).
+5. Deploy. Anotá la URL que te da Render (algo como
+   `https://dr-axon-api.onrender.com`) — la necesitás en el paso 2.
+
+Nota: en el plan free de Render, el servicio se "duerme" tras ~15 min sin
+tráfico y el primer pedido después tarda unos segundos en despertar. Para una
+beta de uso personal no suele ser un problema.
+
+### 2. apps/web en AWS Amplify
+
+Ya tenés el proyecto creado y conectado a GitHub — faltan 3 ajustes:
+
+1. **App settings → Build settings**: Amplify debería detectar el
+   `amplify.yml` de la raíz del repo (ya versionado) — confirmá que lo esté
+   usando en vez de un build spec autogenerado.
+2. **Environment variables** (App settings → Environment variables):
+   - `VITE_API_URL` = `https://<tu-servicio>.onrender.com/api` (la URL de
+     Render del paso anterior + `/api` al final — ver
+     `apps/web/src/api/client.ts`).
+3. **Rewrites and redirects** (para que las rutas de React Router no den 404
+   al refrescar o entrar directo a una URL interna): agregar una regla
+   - Source: `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json)$)([^.]+$)/>`
+   - Target: `/index.html`
+   - Type: `200 (Rewrite)`
+
+Deploy. Abrí la URL que te da Amplify, logueate y probá un par de rutas.
+
+**Actualizar**: cada `git push` a la rama conectada dispara un deploy nuevo
+en ambos lados automáticamente — no hace falta repetir estos pasos.
+
+## Opción 2: VPS + Docker
+
+Para llevar la app del `docker compose up` local (ver "Correrlo con Docker"
+en `README.md`) a un servidor propio con dominio y HTTPS. Son pasos
+manuales, pensados para hacerse una sola vez (y repetirse cada vez que haga
+falta actualizar el servidor).
+
+### Antes de arrancar
 
 - Confirmar que `apps/api/.env` tiene un `SESSION_SECRET` propio (no el
   default del código) y las credenciales reales de Turso
@@ -13,15 +80,15 @@ cada vez que haga falta actualizar el servidor).
 - Tener a mano una tarjeta para pagar el VPS y el dominio (ver precios más
   abajo).
 
-## Paso a paso
+### Paso a paso
 
-### 1. Comprar un dominio
+#### 1. Comprar un dominio
 
 Sin dominio no hay HTTPS creíble para algo público. Recomendado: **Cloudflare
 Registrar** — vende al precio de mayorista, sin margen, y ya incluye WHOIS
 privado y DNSSEC gratis.
 
-### 2. Crear el VPS
+#### 2. Crear el VPS
 
 Hetzner o DigitalOcean (ver comparación de precios abajo). Elegir el tamaño
 mínimo que aguante los 2 contenedores con margen — el de 512 MB de RAM queda
@@ -31,7 +98,7 @@ Al crear el servidor:
 - Sistema operativo: Ubuntu LTS (22.04 o 24.04).
 - Login por **clave SSH**, no por contraseña.
 
-### 3. Instalar Docker en el servidor
+#### 3. Instalar Docker en el servidor
 
 Conectado por SSH al VPS recién creado:
 
@@ -42,7 +109,7 @@ curl -fsSL https://get.docker.com | sh
 (Instala Docker Engine + el plugin de `docker compose`, documentado en
 [docs.docker.com](https://docs.docker.com/engine/install/).)
 
-### 4. Subir el proyecto al servidor
+#### 4. Subir el proyecto al servidor
 
 ```bash
 git clone <url-del-repo> dr-axon
@@ -53,12 +120,12 @@ Crear `apps/api/.env` a mano en el servidor (no se clona con el repo, está
 gitignoreado) con las mismas 4 variables que en local:
 `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `SESSION_SECRET`, `PORT`.
 
-### 5. Apuntar el dominio al servidor
+#### 5. Apuntar el dominio al servidor
 
 En el panel DNS del dominio (Cloudflare u otro), un registro **A** apuntando
 al IP del VPS. Puede tardar unos minutos en propagarse.
 
-### 6. Agregar HTTPS real
+#### 6. Agregar HTTPS real
 
 `apps/web/nginx.conf` hoy sirve solo HTTP (pensado para probarlo local en
 `:8080`) — **no exponer así a internet**. Antes de levantarlo en el VPS, hay
@@ -71,19 +138,19 @@ que sumar certificado TLS. Dos caminos:
 - **Alternativa**: mantener nginx y correr `certbot` aparte para emitir y
   renovar el certificado, apuntando nginx a los archivos que genera.
 
-### 7. Levantarlo
+#### 7. Levantarlo
 
 ```bash
 docker compose up -d --build
 ```
 
-### 8. Probar
+#### 8. Probar
 
 Abrir el dominio en el navegador, loguearse, navegar un par de rutas
 (`/tracker`, `/microacciones`) y confirmar que todo responde igual que en
 local.
 
-### 9. Seguridad mínima del servidor
+#### 9. Seguridad mínima del servidor
 
 ```bash
 ufw allow OpenSSH
