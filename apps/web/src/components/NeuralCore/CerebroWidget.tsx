@@ -82,7 +82,12 @@ export function CerebroWidget({ data }: { data: CycleLogs }) {
     <section
       ref={sectionRef}
       aria-label="Cerebro Interactivo — progreso de hoy"
-      className="panel-card-in relative"
+      // overflow-x-auto a propósito: la versión de escritorio (ver más
+      // abajo) mide su ancho en px fijos (necesario para que las curvas de
+      // sinapsis lleguen exactas a cada punto) — si por lo que sea llegara
+      // a mostrarse en una pantalla angosta, que se pueda deslizar adentro
+      // de ESTA tarjeta en vez de romper el ancho de toda la página.
+      className="panel-card-in relative overflow-x-auto"
       style={{
         background: NEURAL_CARD_BG,
         border: `1px solid ${NEURAL_VIOLET_CARD_BORDER}`,
