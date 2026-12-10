@@ -68,7 +68,11 @@ export function ProfileMenu({
       {open && (
         <div
           className="popover-in absolute right-0 z-30 mt-2 w-56 rounded-xl border p-3 shadow-lg"
-          style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+          // Opaca a propósito (no `--surface`, que es translúcida en tema
+          // oscuro, ver index.css): este popover flota sobre el fondo
+          // animado de redes neuronales y se veía transparentado detrás —
+          // mismo token ya usado por la barra de pestañas móvil.
+          style={{ background: "var(--surface-solid, var(--surface))", borderColor: "var(--border)" }}
         >
           <div className="mb-2 flex items-center gap-2.5 border-b pb-2.5" style={{ borderColor: "var(--border)" }}>
             <span

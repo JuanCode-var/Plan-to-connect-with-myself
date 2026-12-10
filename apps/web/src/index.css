@@ -51,6 +51,17 @@
   --reading-surface: #fffdf6;
 }
 
+/* Red de seguridad contra desbordes horizontales (ej. un widget de Núcleo
+   Neural con medidas en px fijos, pensadas para escritorio, más ancho que
+   la pantalla en un celular angosto) — sin esto, ese desborde empuja TODA
+   la página a poder scrollearse de costado, con una franja en blanco al
+   final. No reemplaza arreglar el ancho real de cada widget, pero asegura
+   que ninguno rompa el resto de la app mientras se van revisando. */
+html,
+body {
+  overflow-x: hidden;
+}
+
 .font-display {
   font-family: "Space Grotesk", system-ui, sans-serif;
 }

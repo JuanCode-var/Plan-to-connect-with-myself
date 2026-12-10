@@ -31,12 +31,18 @@ export function BrainSVG({
   flashingAreas,
   totalImpulsosHoy,
   coreStateLabel,
+  fluid = false,
 }: {
   displayedAreaPoints: Record<BrainArea, number>;
   impulsosDeVida: Record<BrainArea, number>;
   flashingAreas: Set<BrainArea>;
   totalImpulsosHoy: number;
   coreStateLabel: string;
+  // Versión móvil de CerebroWidget (sin curvas de sinapsis externas que
+  // necesiten coordenadas exactas, a diferencia de la de escritorio): acá
+  // el SVG puede encogerse al ancho real de la pantalla en vez de un ancho
+  // fijo en px, que en un celular angosto desbordaba toda la página.
+  fluid?: boolean;
 }) {
   const uid = useId();
   const glowId = `brain-flash-glow-${uid}`;
@@ -53,8 +59,9 @@ export function BrainSVG({
   return (
     <svg
       viewBox="0 0 600 480"
-      width={scale(600)}
-      height={scale(480)}
+      {...(fluid
+        ? { width: "100%", height: "auto", style: { maxWidth: scale(600), display: "block" } }
+        : { width: scale(600), height: scale(480) })}
       role="img"
       aria-label={`Cerebro con 6 regiones. ${totalImpulsosHoy} impulsos hoy, estado ${coreStateLabel}`}
     >

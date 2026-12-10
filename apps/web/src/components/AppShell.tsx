@@ -228,15 +228,19 @@ export function AppShell() {
           <ToastHost />
         </main>
 
+        {/* 9 secciones no entran cómodas en una fila fija (quedaban
+            apretadas, con las etiquetas cortadas) — en vez de ocultar
+            alguna atrás de un menú "Más", se puede deslizar de costado:
+            todas siguen a un toque, cada una con su ancho normal. */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-10 flex items-stretch justify-around border-t md:hidden"
+          className="fixed inset-x-0 bottom-0 z-10 flex items-stretch overflow-x-auto border-t md:hidden"
           style={{ background: "var(--surface-solid, var(--surface))", borderColor: "var(--border)" }}
         >
           {NAV_ITEMS.map(({ to, label, Icon }) => (
             <NavLink
               key={to}
               to={to}
-              className="flex flex-1 flex-col items-center gap-1 py-2 text-[10px] font-semibold tracking-wide uppercase"
+              className="flex w-20 shrink-0 flex-col items-center gap-1 py-2 text-center text-[10px] font-semibold tracking-wide uppercase"
               style={({ isActive }) => ({ color: isActive ? "var(--accent)" : "var(--text-2)" })}
             >
               <Icon />

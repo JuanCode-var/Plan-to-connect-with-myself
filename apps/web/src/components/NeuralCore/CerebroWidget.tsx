@@ -233,7 +233,7 @@ export function CerebroWidget({ data }: { data: CycleLogs }) {
           <CoreStateBar percent={percent} maximoHoy={maximoHoy} />
         </div>
 
-        <div className="relative mx-auto flex items-center justify-center" style={{ width: scale(BRAIN_WIDTH), height: scale(BRAIN_HEIGHT) }}>
+        <div className="relative mx-auto flex w-full items-center justify-center overflow-hidden" style={{ maxWidth: scale(BRAIN_WIDTH) }}>
           <CoreAura state={coreState.key} />
           <BrainSVG
             displayedAreaPoints={displayedAreaPoints}
@@ -241,6 +241,7 @@ export function CerebroWidget({ data }: { data: CycleLogs }) {
             flashingAreas={flashingAreas}
             totalImpulsosHoy={totalImpulsosHoy}
             coreStateLabel={stateMeta.label}
+            fluid
           />
         </div>
 
