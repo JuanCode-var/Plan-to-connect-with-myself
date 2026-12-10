@@ -6,6 +6,7 @@ import { useAuth } from "../lib/useAuth";
 import { useBackgroundScene } from "../lib/useBackgroundScene";
 import { AnimatedBackground } from "../components/AnimatedBackground";
 import { Logo } from "../components/Logo";
+import { PasswordInput } from "../components/PasswordInput";
 
 /** Llega acá desde el enlace del email ("/reset-password?token=..."), ver apps/api/src/lib/email.ts. */
 export function ResetPassword() {
@@ -68,16 +69,7 @@ export function ResetPassword() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--text-2)" }}>
               Nueva contraseña
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={6}
-                className="rounded-lg border p-2"
-                style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-              />
+              <PasswordInput value={newPassword} onChange={setNewPassword} autoComplete="new-password" required minLength={6} />
               <span className="text-xs" style={{ color: "var(--text-2)" }}>
                 Mínimo 6 caracteres.
               </span>
@@ -85,16 +77,7 @@ export function ResetPassword() {
 
             <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--text-2)" }}>
               Confirmar contraseña
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={6}
-                className="rounded-lg border p-2"
-                style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
+              <PasswordInput value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" required minLength={6} />
             </label>
 
             {mismatchError && <p className="text-sm text-red-500">Las contraseñas no coinciden.</p>}

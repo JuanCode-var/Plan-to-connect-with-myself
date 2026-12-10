@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { prisma } from "../db";
 import { verifySessionToken } from "../lib/session";
 
 declare global {
@@ -21,7 +22,7 @@ declare global {
  * por cuenta: cuelga `req.userId` para que cada ruta filtre sus lecturas y
  * estampe sus escrituras con el dueño correcto.
  */
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const auth = req.headers.authorization;
   const token = auth?.startsWith("Bearer ") ? auth.slice(7) : undefined;
   const session = token ? verifySessionToken(token) : null;
@@ -29,6 +30,17 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     res.status(401).json({ error: "No autenticado" });
     return;
   }
+
+  // Resetear la contraseña (routes/auth.ts) invalida cualquier token
+  // firmado ANTES de ese momento, aunque todavía no haya vencido por su
+  // propio plazo de 90 días — así cerrar sesión en otro dispositivo/pestaña
+  // con el token viejo es inmediato, no hay que esperar a que expire solo.
+  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { passwordUpdatedAt: true } });
+  if (!user || (user.passwordUpdatedAt && session.iat < user.passwordUpdatedAt.getTime())) {
+    res.status(401).json({ error: "Sesión inválida, iniciá sesión de nuevo" });
+    return;
+  }
+
   req.userId = session.userId;
   next();
 }

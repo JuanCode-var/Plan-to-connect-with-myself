@@ -5,6 +5,7 @@ import { useAuth } from "../lib/useAuth";
 import { useBackgroundScene } from "../lib/useBackgroundScene";
 import { AnimatedBackground } from "../components/AnimatedBackground";
 import { Logo } from "../components/Logo";
+import { PasswordInput } from "../components/PasswordInput";
 
 export function Login() {
   const { user, isLoading, signIn } = useAuth();
@@ -80,15 +81,7 @@ export function Login() {
 
         <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--text-2)" }}>
           Contraseña
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            className="rounded-lg border p-2"
-            style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" required />
         </label>
 
         <Link to="/forgot-password" className="-mt-2 self-end text-xs" style={{ color: "var(--accent)" }}>

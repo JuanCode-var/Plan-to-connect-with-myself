@@ -135,6 +135,10 @@ router.post("/reset-password", async (req, res) => {
       passwordHash: hashPassword(parsed.data.newPassword),
       resetTokenHash: null,
       resetTokenExpiresAt: null,
+      // Invalida cualquier token emitido antes de ahora (ver requireAuth) —
+      // el token que se devuelve abajo tiene un `iat` posterior, así que
+      // sigue valiendo para este mismo dispositivo.
+      passwordUpdatedAt: new Date(),
     },
   });
 
@@ -151,7 +155,9 @@ router.get("/me", async (req, res) => {
   }
 
   const user = await prisma.user.findUnique({ where: { id: session.userId } });
-  if (!user) {
+  // Mismo chequeo que requireAuth (ver comentario ahí): un token firmado
+  // antes del último reset de contraseña ya no vale.
+  if (!user || (user.passwordUpdatedAt && session.iat < user.passwordUpdatedAt.getTime())) {
     res.status(401).json({ error: "No autenticado" });
     return;
   }

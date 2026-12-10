@@ -58,6 +58,13 @@ model User {
   // al usarse (de un solo uso) o al pedirse uno nuevo (invalida el anterior).
   resetTokenHash             String?                   @unique
   resetTokenExpiresAt        DateTime?
+  // Se completa cada vez que se cambia la contraseña (hoy solo vía
+  // reset-password) — `requireAuth` rechaza cualquier token firmado ANTES de
+  // esta fecha, aunque todavía no haya vencido por su propio plazo de 90
+  // días. Así, resetear la contraseña cierra sesión en cualquier otro
+  // dispositivo/pestaña con el token viejo, por seguridad. `null` en cuentas
+  // que nunca cambiaron la contraseña — cualquier token vale en ese caso.
+  passwordUpdatedAt          DateTime?
   // "Versiones de ti" (Resonancia del ciclo): intención de la próxima
   // versión, elegida en la tarjeta "EN DISEÑO" ("¿qué región quieres
   // encender?"). `nextCycleFocusSetInCycleId` guarda en qué ciclo se eligió

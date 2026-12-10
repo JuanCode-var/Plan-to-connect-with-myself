@@ -17,7 +17,7 @@ export function createSessionToken(userId: string): string {
   return `${payload}.${sign(payload)}`;
 }
 
-export function verifySessionToken(token: string): { userId: string } | null {
+export function verifySessionToken(token: string): { userId: string; iat: number } | null {
   const [payload, signature] = token.split(".");
   if (!payload || !signature) return null;
 
@@ -38,7 +38,7 @@ export function verifySessionToken(token: string): { userId: string } | null {
     }
     const { userId, iat } = decoded as { userId: string; iat: number };
     if (Date.now() - iat > MAX_AGE_MS) return null;
-    return { userId };
+    return { userId, iat };
   } catch {
     return null;
   }
