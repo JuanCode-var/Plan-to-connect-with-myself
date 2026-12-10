@@ -62,8 +62,13 @@ export function Brujula() {
   }
 
   if (!compass || !compass.identityOnboardingCompletedAt) {
+    // Sin `background: NEURAL_BG` acá a propósito (a diferencia del resto de
+    // Núcleo Neural): esta pantalla deja ver el fondo animado de redes
+    // neuronales que ya pone AppShell detrás — pedido explícito, probado
+    // primero solo acá antes de decidir si se extiende al resto de las
+    // secciones con fondo sólido.
     return (
-      <div className="min-h-full px-4 py-6 sm:px-8 sm:py-8" style={{ background: NEURAL_BG, color: NEURAL_TEXT }}>
+      <div className="min-h-full px-4 py-6 sm:px-8 sm:py-8" style={{ color: NEURAL_TEXT }}>
         <CompassOnboarding compass={compass ?? null} />
       </div>
     );
