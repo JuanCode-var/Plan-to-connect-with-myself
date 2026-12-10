@@ -8,7 +8,7 @@ import {
   type WeaknessInput,
 } from "../api/compass";
 import { showToast } from "../lib/toast";
-import { NEURAL_BG, NEURAL_CARD_BG, NEURAL_CARD_BORDER, NEURAL_CYAN, NEURAL_TEXT, NEURAL_TEXT_SECONDARY } from "./NeuralCore/tokens";
+import { NEURAL_BG, NEURAL_CARD_BORDER, NEURAL_CYAN, NEURAL_TEXT, NEURAL_TEXT_SECONDARY } from "./NeuralCore/tokens";
 
 const STEPS = ["intro", "autoconocimiento", "valores", "proposito", "listo"] as const;
 type Step = (typeof STEPS)[number];
@@ -118,7 +118,12 @@ export function CompassOnboarding({ compass }: { compass: Compass | null }) {
 
       <div
         className="panel-card-in flex flex-col gap-5 rounded-2xl border p-6 sm:p-8"
-        style={{ background: NEURAL_CARD_BG, borderColor: NEURAL_CARD_BORDER }}
+        // Opaco a propósito (a diferencia del resto de tarjetas Núcleo
+        // Neural, translúcidas): esta pantalla dejó ver el fondo animado
+        // detrás (ver Brujula.tsx), pero el formulario en sí necesita
+        // quedar sólido para leer/escribir sin que la red en movimiento
+        // distraiga por detrás del texto.
+        style={{ background: NEURAL_BG, borderColor: NEURAL_CARD_BORDER }}
       >
         {step === "intro" && (
           <div className="flex flex-col items-center gap-3 py-4 text-center">
