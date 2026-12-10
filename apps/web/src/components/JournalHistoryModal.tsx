@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DIARIO_SECTION_COLORS, EMOTIONS, EMOTION_COLORS, EMOTION_FALLBACK_COLOR, type Emotion } from "../domain";
 import { useJournalEntries, type JournalEntry } from "../api/journal";
-import { NEURAL_BG, NEURAL_CARD_BG, NEURAL_CARD_BORDER, NEURAL_CYAN, NEURAL_CYAN_SOFT, NEURAL_TEXT, NEURAL_TEXT_SECONDARY } from "./NeuralCore/tokens";
+import { NEURAL_BG, NEURAL_CARD_BORDER, NEURAL_CYAN, NEURAL_CYAN_SOFT, NEURAL_TEXT, NEURAL_TEXT_SECONDARY } from "./NeuralCore/tokens";
 
 function emotionColor(emotion: string | null): string {
   return (emotion && (EMOTION_COLORS as Record<string, string>)[emotion]) || EMOTION_FALLBACK_COLOR;
@@ -161,13 +161,16 @@ export function JournalHistoryModal({
         onClick={onClose}
       >
         <article
+          // Opaco (NEURAL_BG) a propósito, no la NEURAL_CARD_BG casi
+          // transparente que usan las tarjetas chicas de adentro de otras
+          // secciones — acá se veía "lavado" sobre el blur del backdrop.
           className="reader-card-in mx-auto mb-10 max-w-5xl overflow-hidden rounded-2xl border shadow-2xl"
-          style={{ background: NEURAL_CARD_BG, borderColor: NEURAL_CARD_BORDER, color: NEURAL_TEXT }}
+          style={{ background: NEURAL_BG, borderColor: NEURAL_CARD_BORDER, color: NEURAL_TEXT }}
           onClick={(e) => e.stopPropagation()}
         >
           <header
             className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b px-6 py-4 sm:px-8"
-            style={{ background: NEURAL_CARD_BG, borderColor: NEURAL_CARD_BORDER }}
+            style={{ background: NEURAL_BG, borderColor: NEURAL_CARD_BORDER }}
           >
             <h2 className="font-display text-lg font-bold sm:text-xl">{MODAL_TITLE[kind]}</h2>
             <button

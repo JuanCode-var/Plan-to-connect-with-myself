@@ -260,7 +260,11 @@ export function TrackerMatrix({ cycleId, data }: { cycleId: string; data: CycleL
           <thead>
             <tr>
               <th
-                className="sticky left-0 z-20 min-w-[180px] border-b p-2 text-left"
+                // Más angosta en celular (pedido explícito: comía demasiado
+                // ancho de pantalla, dejando muy pocos días visibles para
+                // tachar) — en escritorio sobra espacio de sobra para el
+                // ancho completo.
+                className="sticky left-0 z-20 w-[120px] min-w-[120px] border-b p-2 text-left sm:w-[180px] sm:min-w-[180px]"
                 style={{ background: "var(--surface-solid, var(--surface))", borderColor: "var(--border)", color: "var(--text)" }}
               >
                 Hábito
@@ -333,7 +337,7 @@ export function TrackerMatrix({ cycleId, data }: { cycleId: string; data: CycleL
                     return (
                       <tr key={habit.id}>
                         <td
-                          className="sticky left-0 z-10 min-w-[180px] border-b p-2 font-medium"
+                          className="sticky left-0 z-10 w-[120px] min-w-[120px] border-b p-2 font-medium sm:w-[180px] sm:min-w-[180px]"
                           style={{
                             background: "var(--surface-solid, var(--surface))",
                             borderColor: "var(--border)",
@@ -341,11 +345,11 @@ export function TrackerMatrix({ cycleId, data }: { cycleId: string; data: CycleL
                           }}
                           title={habit.specification}
                         >
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             <span style={{ color: HABIT_PRIORITY_COLORS[priorityLevel] }} aria-hidden>
                               <PriorityIcon level={priorityLevel} />
                             </span>
-                            <span>{habit.name}</span>
+                            <span className="min-w-0 truncate">{habit.name}</span>
                             {/* Racha visible desde 2 días: por debajo de eso
                                 todavía no es una racha real y solo agrega
                                 ruido visual a la fila. */}

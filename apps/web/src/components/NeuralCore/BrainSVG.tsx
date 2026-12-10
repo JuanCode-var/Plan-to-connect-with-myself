@@ -60,7 +60,13 @@ export function BrainSVG({
     <svg
       viewBox="0 0 600 480"
       {...(fluid
-        ? { width: "100%", height: "auto", style: { maxWidth: scale(600), display: "block" } }
+        // `height: auto` solo (sin la propiedad CSS `aspect-ratio`) depende
+        // de que el navegador calcule la intrínseca a partir del viewBox —
+        // no siempre anda igual en todos lados (se vio "cortado" en un
+        // celular real). Sumar `aspectRatio` explícito en el style es más
+        // confiable: fija 600:480 sin importar cómo el navegador resuelva
+        // el auto-sizing del propio SVG.
+        ? { width: "100%", height: "auto", style: { maxWidth: scale(600), aspectRatio: "600 / 480", display: "block" } }
         : { width: scale(600), height: scale(480) })}
       role="img"
       aria-label={`Cerebro con 6 regiones. ${totalImpulsosHoy} impulsos hoy, estado ${coreStateLabel}`}

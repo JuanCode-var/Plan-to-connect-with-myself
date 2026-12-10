@@ -158,7 +158,11 @@ export function Dashboard() {
           debajo de su tamaño real y todo (el cerebro, el hexágono, el
           anillo) se veía amontonado. */}
       {effectiveCycleId && (
-        <div className="mx-auto mt-6 max-w-[1400px]" data-tour="dashboard-resonance-section">
+        // overflow-x-auto a propósito: las tarjetas de adentro (~1360px en
+        // total, ver comentario arriba) no se achican para celular — en
+        // vez de desbordar toda la página con un hueco en blanco al
+        // costado, se puede deslizar adentro de este contenedor.
+        <div className="mx-auto mt-6 max-w-[1400px] overflow-x-auto" data-tour="dashboard-resonance-section">
           <ResonanceSection resonance={resonance} activeTab={activeTab} onTabChange={setActiveTab} />
         </div>
       )}
