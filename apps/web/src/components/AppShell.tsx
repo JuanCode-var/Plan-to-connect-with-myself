@@ -9,6 +9,7 @@ import { Logo } from "./Logo";
 import { TimeOfDayIcon } from "./TimeOfDayIcon";
 import { AnimatedBackground } from "./AnimatedBackground";
 import { GlobalSearch } from "./GlobalSearch";
+import { InstallAppBanner } from "./InstallAppBanner";
 import { NotificationBell } from "./NotificationBell";
 import { ScrollToTopButton } from "./ScrollToTopButton";
 import { ToastHost } from "./ToastHost";
@@ -145,7 +146,9 @@ export function AppShell() {
   const hideBackground = ROUTES_WITHOUT_BACKGROUND.includes(location.pathname);
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row" style={{ background: "var(--bg)" }}>
+    <div className="flex min-h-screen flex-col" style={{ background: "var(--bg)" }}>
+      <InstallAppBanner />
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
       <aside
         className="hidden w-60 shrink-0 flex-col gap-8 border-r p-5 md:flex"
         style={{ background: "var(--surface)", borderColor: "var(--border)" }}
@@ -241,6 +244,7 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
+      </div>
       </div>
     </div>
   );
