@@ -12,6 +12,17 @@ import { CompassActions } from "../components/CompassActions";
 import { useMarkCompassReviewed } from "../api/compass";
 import { NEURAL_BG, NEURAL_CYAN, NEURAL_TEXT, NEURAL_TEXT_SECONDARY } from "../components/NeuralCore/tokens";
 import { todayISO } from "../lib/date";
+import { useState } from "react";
+import { GuidedTour, type TourStep } from "../components/GuidedTour";
+import { TourHelpButton } from "../components/TourHelpButton";
+
+const BRUJULA_TOUR: TourStep[] = [
+  { target: "brujula-ideal", title: "Quién sos", body: "Tu frase de identidad, y en quién te estás convirtiendo con cada hábito." },
+  { target: "brujula-review-button", title: "Repasar", body: "Un repaso diario corto para no perder de vista quién querés ser — acá ves si ya lo hiciste hoy." },
+  { target: "brujula-actions-achievements", title: "Acciones y logros", body: "Lo que podés hacer hoy, y lo que ya conseguiste sosteniendo tus hábitos." },
+  { target: "brujula-pillars", title: "Tus pilares", body: "El camino más largo: debilidad, reprogramación y propósito en acción." },
+  { target: "brujula-reflection-messages", title: "Reflexión y mensajes", body: "Tu última reflexión guardada, y si querés que la app te mande mensajes de identidad." },
+];
 
 function daysSince(dateISO: string): number {
   return Math.max(0, Math.round((Date.now() - new Date(dateISO).getTime()) / 86_400_000));
@@ -39,6 +50,7 @@ function isToday(dateISO: string): boolean {
  * wizard en vez de la vista normal.
  */
 export function Brujula() {
+  const [tourReplay, setTourReplay] = useState(0);
   const { data: compass, isLoading } = useCompass();
   const { data: stats } = useHabitIdentityStats();
   const { data: catalogHabits } = useHabitsCatalog();
@@ -78,6 +90,7 @@ export function Brujula() {
           </div>
           {compass.lastReviewedAt && isToday(compass.lastReviewedAt) ? (
             <span
+              data-tour="brujula-review-button"
               className="flex shrink-0 items-center rounded-xl px-4 py-2.5 text-sm font-bold"
               style={{ background: "transparent", border: "1px solid rgba(110,231,183,.5)", color: "#6EE7B7" }}
             >
@@ -86,6 +99,7 @@ export function Brujula() {
           ) : (
             <button
               type="button"
+              data-tour="brujula-review-button"
               disabled={markReviewed.isPending}
               onClick={() => markReviewed.mutate()}
               className="shrink-0 rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-60"
@@ -94,22 +108,29 @@ export function Brujula() {
               {compass.lastReviewedAt ? `Repasar · hace ${daysSince(compass.lastReviewedAt)} días` : "Repasar por primera vez"}
             </button>
           )}
+          <TourHelpButton onClick={() => setTourReplay((n) => n + 1)} />
         </div>
 
-        <CompassIdeal identity={identity} hasActiveCommitment={hasActiveCommitment} topHabit={topHabit} />
+        <div data-tour="brujula-ideal">
+          <CompassIdeal identity={identity} hasActiveCommitment={hasActiveCommitment} topHabit={topHabit} />
+        </div>
 
-        <div className="flex flex-col gap-4 lg:flex-row">
+        <div className="flex flex-col gap-4 lg:flex-row" data-tour="brujula-actions-achievements">
           <CompassActions stats={stats} />
           <CompassAchievements habits={catalogHabits ?? []} />
         </div>
 
-        <IdentityPillarsEntry />
+        <div data-tour="brujula-pillars">
+          <IdentityPillarsEntry />
+        </div>
 
-        <div className="flex flex-col gap-4 lg:flex-row">
+        <div className="flex flex-col gap-4 lg:flex-row" data-tour="brujula-reflection-messages">
           <CompassLastReflection />
           <CompassMessagesToggle messagesEnabled={compass.messagesEnabled} identity={identity} />
         </div>
       </div>
+
+      <GuidedTour key={tourReplay} tourId="brujula-page" steps={BRUJULA_TOUR} forceStart={tourReplay > 0} />
     </div>
   );
 }

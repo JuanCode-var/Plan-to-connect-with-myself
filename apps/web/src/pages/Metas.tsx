@@ -18,8 +18,23 @@ import {
   NEURAL_TEXT,
   NEURAL_TEXT_SECONDARY,
 } from "../components/NeuralCore/tokens";
+import { GuidedTour, type TourStep } from "../components/GuidedTour";
+import { TourHelpButton } from "../components/TourHelpButton";
 
 const MAX_GOALS = 3;
+
+// "metas-ideas" solo se agrega si hay ideas que mostrar (ver abajo, en el
+// componente) — si no, el paso quedaría apuntando a un elemento que no
+// existe y el tour se trabaría ahí en silencio.
+const METAS_TOUR_BASE: TourStep[] = [
+  { target: "metas-new-button", title: "Creá una meta", body: "Hasta 3 por ciclo — algo que puedas contar: un número y una unidad." },
+  { target: "metas-grid", title: "Tus 3 espacios", body: "Cada tarjeta llena muestra tu avance; tocá +1 cada vez que des un paso real." },
+];
+const METAS_IDEAS_STEP: TourStep = {
+  target: "metas-ideas",
+  title: "Ideas ya armadas",
+  body: "Basadas en tu plan WOOP, Mi Palabra o tus micro acciones — tocá una para usarla directo como meta.",
+};
 
 const EMPTY_SLOT_COPY = {
   first: { title: "Crea tu primera meta", subtitle: "Una sola meta clara vale más que tres difusas." },
@@ -98,6 +113,7 @@ export function Metas() {
   const [showWizard, setShowWizard] = useState(false);
   const [wizardPrefill, setWizardPrefill] = useState<{ title: string; area: Goal["area"] } | null>(null);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
+  const [tourReplay, setTourReplay] = useState(0);
 
   const selectedCycleStillExists = !!selectedCycleId && !!cycles?.some((c) => c.id === selectedCycleId);
   const defaultCycleId =
@@ -140,8 +156,10 @@ export function Metas() {
             {cycles && cycles.length > 0 && effectiveCycleId && (
               <CyclePillSelector cycles={cycles} selectedCycleId={effectiveCycleId} onChange={setSelectedCycleId} />
             )}
+            <TourHelpButton onClick={() => setTourReplay((n) => n + 1)} />
             <button
               type="button"
+              data-tour="metas-new-button"
               onClick={() => openWizard()}
               disabled={!effectiveCycleId || atLimit || showWizard}
               className="rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-50"
@@ -219,7 +237,7 @@ export function Metas() {
         ) : (
           effectiveCycleId && (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-tour="metas-grid">
                 {Array.from({ length: MAX_GOALS }, (_, i) => {
                   const goal = goalList[i];
                   if (goal) {
@@ -242,7 +260,7 @@ export function Metas() {
               </div>
 
               {usableIdeas.length > 0 && (
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-3" data-tour="metas-ideas">
                   <span className="text-xs font-bold tracking-[0.12em] uppercase" style={{ color: NEURAL_LAVENDER }}>
                     Ideas a partir de lo que ya haces
                   </span>
@@ -265,6 +283,15 @@ export function Metas() {
           cycleStartDate={effectiveCycle.startDate}
           cycleEndDate={effectiveCycle.endDate}
           onClose={() => setEditingGoal(null)}
+        />
+      )}
+
+      {effectiveCycleId && !showWizard && (
+        <GuidedTour
+          key={tourReplay}
+          tourId="metas-page"
+          steps={usableIdeas.length > 0 ? [...METAS_TOUR_BASE, METAS_IDEAS_STEP] : METAS_TOUR_BASE}
+          forceStart={tourReplay > 0}
         />
       )}
     </div>

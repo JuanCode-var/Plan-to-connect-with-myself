@@ -11,6 +11,26 @@ import type { ResonanceTab } from "../components/CycleResonance/resonanceTabsCon
 import { useCycleResonance } from "../components/CycleResonance/useCycleResonance";
 import { useSinergiasData } from "../components/CycleResonance/useSinergiasData";
 import { isCommitmentActive } from "../lib/wordProgress";
+import { GuidedTour, type TourStep } from "../components/GuidedTour";
+import { TourHelpButton } from "../components/TourHelpButton";
+
+const DASHBOARD_TOUR: TourStep[] = [
+  {
+    target: "dashboard-cycle-selector",
+    title: "Elegí el ciclo",
+    body: "Por defecto ves el ciclo activo — tocá acá para mirar uno pasado.",
+  },
+  {
+    target: "dashboard-resonance-strip",
+    title: "Accesos directos",
+    body: "Estos números te llevan directo a la parte de abajo que los explica en detalle.",
+  },
+  {
+    target: "dashboard-resonance-section",
+    title: "Resonancia del ciclo",
+    body: "Acá está el detalle completo: tu cerebro, las sinergias entre hábitos y la evolución de tus versiones.",
+  },
+];
 
 function formatDayMonth(dateISO: string): string {
   const [, month, day] = dateISO.slice(0, 10).split("-");
@@ -23,6 +43,7 @@ export function Dashboard() {
   // todavía", el ciclo activo por defecto se deriva en cada render a partir
   // de `isActive` (única fuente de verdad, calculada en el backend).
   const [selectedCycleId, setSelectedCycleId] = useState<string | undefined>(undefined);
+  const [tourReplay, setTourReplay] = useState(0);
 
   const selectedCycleStillExists =
     !!selectedCycleId && !!cycles?.some((c) => c.id === selectedCycleId);
@@ -94,29 +115,34 @@ export function Dashboard() {
               benefit="Ganas ver de un vistazo cómo vas, sin sumar nada a mano."
             />
           </div>
-          {cycles && cycles.length > 0 && (
-            <div className="flex items-center gap-2">
-              <CycleSelector cycles={cycles} selectedCycleId={effectiveCycleId} onChange={setSelectedCycleId} />
-              {isActiveCycle && (
-                <span
-                  className="rounded-lg px-3 py-1.5 text-xs font-bold"
-                  style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
-                >
-                  Activo
-                </span>
-              )}
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            {cycles && cycles.length > 0 && (
+              <div className="flex items-center gap-2" data-tour="dashboard-cycle-selector">
+                <CycleSelector cycles={cycles} selectedCycleId={effectiveCycleId} onChange={setSelectedCycleId} />
+                {isActiveCycle && (
+                  <span
+                    className="rounded-lg px-3 py-1.5 text-xs font-bold"
+                    style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+                  >
+                    Activo
+                  </span>
+                )}
+              </div>
+            )}
+            <TourHelpButton onClick={() => setTourReplay((n) => n + 1)} />
+          </div>
         </div>
 
         {isActiveCycle && effectiveCycleId && <NextCycleFocusBanner activeCycleId={effectiveCycleId} />}
 
-        <ResonanceQuickStrip
-          activeCommitmentsCount={activeCommitmentsCount}
-          caidaChainsCount={caidaChainsCount}
-          onOpenRecableado={openRecableado}
-          onOpenCadena={openCadenaDeCaida}
-        />
+        <div data-tour="dashboard-resonance-strip">
+          <ResonanceQuickStrip
+            activeCommitmentsCount={activeCommitmentsCount}
+            caidaChainsCount={caidaChainsCount}
+            onOpenRecableado={openRecableado}
+            onOpenCadena={openCadenaDeCaida}
+          />
+        </div>
 
         {cyclesLoading && <p style={{ color: "var(--text-2)" }}>Cargando ciclos…</p>}
         {cyclesError && <p className="text-red-500">No se pudieron cargar los ciclos.</p>}
@@ -132,10 +158,12 @@ export function Dashboard() {
           debajo de su tamaño real y todo (el cerebro, el hexágono, el
           anillo) se veía amontonado. */}
       {effectiveCycleId && (
-        <div className="mx-auto mt-6 max-w-[1400px]">
+        <div className="mx-auto mt-6 max-w-[1400px]" data-tour="dashboard-resonance-section">
           <ResonanceSection resonance={resonance} activeTab={activeTab} onTabChange={setActiveTab} />
         </div>
       )}
+
+      {effectiveCycleId && <GuidedTour key={tourReplay} tourId="dashboard-page" steps={DASHBOARD_TOUR} forceStart={tourReplay > 0} />}
     </div>
   );
 }

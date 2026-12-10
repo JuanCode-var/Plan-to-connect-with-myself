@@ -11,6 +11,14 @@ import { SectionIntro } from "../components/SectionIntro";
 import { TrackerMatrix } from "../components/TrackerMatrix";
 import { CerebroWidget } from "../components/NeuralCore/CerebroWidget";
 import { todayISO } from "../lib/date";
+import { GuidedTour, type TourStep } from "../components/GuidedTour";
+import { TourHelpButton } from "../components/TourHelpButton";
+
+const TRACKER_TOUR: TourStep[] = [
+  { target: "tracker-cycle-controls", title: "Tus ciclos", body: "Cada ciclo agrupa un período de hábitos. Creá uno nuevo o elegí uno pasado desde acá." },
+  { target: "tracker-brain-widget", title: "Tu cerebro de hoy", body: "Un resumen visual de cómo venís en este ciclo." },
+  { target: "tracker-checklist", title: "Marcá tus hábitos", body: "Clic marca cumplido/pendiente. Clic derecho (o mantener presionado en el celular) marca \"no aplica\" ese día." },
+];
 
 export function Tracker() {
   const { data: pinnedQuote } = usePinnedQuote();
@@ -22,6 +30,7 @@ export function Tracker() {
   // cuando el usuario elige otro ciclo a mano en el selector.
   const [selectedCycleId, setSelectedCycleId] = useState<string | undefined>(undefined);
   const [showNewCycleForm, setShowNewCycleForm] = useState(false);
+  const [tourReplay, setTourReplay] = useState(0);
 
   // Ciclo activo por defecto: se lee de `isActive` (única fuente de verdad,
   // calculada en apps/api/src/services/tracking.ts::getActiveCycle), sin
@@ -50,6 +59,7 @@ export function Tracker() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-2xl font-bold sm:text-3xl">Seguimiento diario</h1>
           <div className="flex flex-wrap items-center gap-2">
+            <TourHelpButton onClick={() => setTourReplay((n) => n + 1)} />
             <Link
               to={`/journal?date=${todayISO()}`}
               className="rounded-lg border px-3 py-1.5 text-sm"
@@ -57,28 +67,30 @@ export function Tracker() {
             >
               Registro emocional de hoy
             </Link>
-            {cycles && cycles.length > 0 && (
-              <CycleSelector
-                cycles={cycles}
-                selectedCycleId={effectiveCycleId}
-                onChange={setSelectedCycleId}
-              />
-            )}
-            {effectiveCycleId && cycles && (
-              <DeleteCycleButton
-                cycleId={effectiveCycleId}
-                cycleName={cycles.find((c) => c.id === effectiveCycleId)?.name ?? "este ciclo"}
-                onDeleted={() => setSelectedCycleId(undefined)}
-              />
-            )}
-            <button
-              type="button"
-              onClick={() => setShowNewCycleForm((v) => !v)}
-              className="rounded-lg px-3 py-1.5 text-sm font-semibold"
-              style={{ background: "var(--accent)", color: "var(--accent-ink)" }}
-            >
-              Crear nuevo ciclo
-            </button>
+            <div className="flex flex-wrap items-center gap-2" data-tour="tracker-cycle-controls">
+              {cycles && cycles.length > 0 && (
+                <CycleSelector
+                  cycles={cycles}
+                  selectedCycleId={effectiveCycleId}
+                  onChange={setSelectedCycleId}
+                />
+              )}
+              {effectiveCycleId && cycles && (
+                <DeleteCycleButton
+                  cycleId={effectiveCycleId}
+                  cycleName={cycles.find((c) => c.id === effectiveCycleId)?.name ?? "este ciclo"}
+                  onDeleted={() => setSelectedCycleId(undefined)}
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => setShowNewCycleForm((v) => !v)}
+                className="rounded-lg px-3 py-1.5 text-sm font-semibold"
+                style={{ background: "var(--accent)", color: "var(--accent-ink)" }}
+              >
+                Crear nuevo ciclo
+              </button>
+            </div>
           </div>
         </div>
 
@@ -119,16 +131,22 @@ export function Tracker() {
         {cycleLogs && effectiveCycleId && (
           <>
             <CompassInterventions cycleLogs={cycleLogs} />
-            <CerebroWidget data={cycleLogs} />
+            <div data-tour="tracker-brain-widget">
+              <CerebroWidget data={cycleLogs} />
+            </div>
             {pinnedQuote && (
               <PinnedQuoteBanner quote={pinnedQuote} onUnpin={() => unpinQuote.mutate(pinnedQuote.id)} />
             )}
-            <div id="tracker-checklist">
+            <div id="tracker-checklist" data-tour="tracker-checklist">
               <TrackerMatrix cycleId={effectiveCycleId} data={cycleLogs} />
             </div>
           </>
         )}
       </div>
+
+      {cycleLogs && effectiveCycleId && !showNewCycleForm && (
+        <GuidedTour key={tourReplay} tourId="tracker-page" steps={TRACKER_TOUR} forceStart={tourReplay > 0} />
+      )}
     </div>
   );
 }

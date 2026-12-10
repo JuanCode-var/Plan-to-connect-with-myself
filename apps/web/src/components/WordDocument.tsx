@@ -20,6 +20,22 @@ import { WordDurationPicker } from "./WordDurationPicker";
 import { WordCommitmentDetailModal } from "./WordCommitmentDetailModal";
 import { showToast } from "../lib/toast";
 import { NEURAL_CARD_BORDER, NEURAL_CYAN, NEURAL_CYAN_BORDER, NEURAL_TEXT, NEURAL_TEXT_SECONDARY } from "./NeuralCore/tokens";
+import { GuidedTour, type TourStep } from "./GuidedTour";
+import { TourHelpButton } from "./TourHelpButton";
+
+// "word-commitments-grid" solo se agrega si ya hay compromisos (ver abajo) —
+// con la lista vacía ese paso quedaría apuntando a un elemento que no
+// existe todavía.
+const WORD_TOUR_BASE: TourStep[] = [
+  { target: "word-new-commitment", title: "Creá un compromiso", body: "Elegís cuántos meses lo vas a sostener, y después lo escribís y lo firmás a mano." },
+  { target: "word-weight-card", title: "El peso de tu palabra", body: "Crece cada mes que cumplís un compromiso — y baja si lo rompés." },
+  { target: "word-closure-card", title: "Cierre de mes", body: "Acá contestás, mes a mes, si sostuviste cada compromiso." },
+];
+const WORD_COMMITMENTS_STEP: TourStep = {
+  target: "word-commitments-grid",
+  title: "Tus compromisos",
+  body: "Tocá uno para ver el documento completo, firmarlo o reportar una caída.",
+};
 
 function toCommitmentInput(c: WordCommitmentUnlocked): WordCommitmentInput {
   return {
@@ -69,6 +85,7 @@ export function WordDocument({
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [sealFeedback, setSealFeedback] = useState<SealFeedback | null>(null);
   const [reportingFallId, setReportingFallId] = useState<string | null>(null);
+  const [tourReplay, setTourReplay] = useState(0);
 
   const { data: compass } = useCompass();
   const weaknessText = compass?.weaknesses[0]?.text ?? null;
@@ -186,8 +203,10 @@ export function WordDocument({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
+          <TourHelpButton onClick={() => setTourReplay((n) => n + 1)} />
           <button
             type="button"
+            data-tour="word-new-commitment"
             onClick={() => setShowDurationPicker(true)}
             className="rounded-xl px-4 py-2.5 text-sm font-bold"
             style={{ background: NEURAL_CYAN, color: "#070B1F" }}
@@ -221,15 +240,19 @@ export function WordDocument({
       />
 
       <div className="flex flex-col gap-4 lg:flex-row lg:[&>*:first-child]:flex-[1.25] lg:[&>*:last-child]:flex-1">
-        <WordWeightCard commitments={localCommitments} monthsWeight={localWeight} weaknessText={weaknessText} />
-        <WordMonthClosureCard
-          pendingClosures={pendingClosures}
-          upcomingClosures={upcomingClosures}
-          onAnswer={handleAnswerClosure}
-          answering={sealMonth.isPending}
-          feedback={sealFeedback}
-          onStartRenew={handleStartRenew}
-        />
+        <div data-tour="word-weight-card">
+          <WordWeightCard commitments={localCommitments} monthsWeight={localWeight} weaknessText={weaknessText} />
+        </div>
+        <div data-tour="word-closure-card">
+          <WordMonthClosureCard
+            pendingClosures={pendingClosures}
+            upcomingClosures={upcomingClosures}
+            onAnswer={handleAnswerClosure}
+            answering={sealMonth.isPending}
+            feedback={sealFeedback}
+            onStartRenew={handleStartRenew}
+          />
+        </div>
       </div>
 
       {localCommitments.length === 0 ? (
@@ -237,7 +260,7 @@ export function WordDocument({
           Todavía no escribiste ningún compromiso. "+ Nuevo compromiso" para dejar tu palabra por escrito.
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-tour="word-commitments-grid">
           {localCommitments.map((c) => (
             <WordCommitmentCard
               key={c.id}
@@ -294,6 +317,15 @@ export function WordDocument({
           }}
           onDelete={() => handleDelete(viewing.id)}
           onClose={() => setViewingId(null)}
+        />
+      )}
+
+      {!showDurationPicker && !draftInitial && !editing && !viewing && (
+        <GuidedTour
+          key={tourReplay}
+          tourId="word-page"
+          steps={localCommitments.length > 0 ? [...WORD_TOUR_BASE, WORD_COMMITMENTS_STEP] : WORD_TOUR_BASE}
+          forceStart={tourReplay > 0}
         />
       )}
     </div>

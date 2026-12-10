@@ -10,6 +10,14 @@ import { LibrosTab } from "../components/Library/LibrosTab";
 import { matchesLibrarySearch } from "../components/Library/librarySearch";
 import { ParaTiTab } from "../components/Library/ParaTiTab";
 import { NEURAL_BG, NEURAL_FONT_BODY, NEURAL_FONT_DISPLAY, NEURAL_TEXT_SECONDARY } from "../components/NeuralCore/tokens";
+import { GuidedTour, type TourStep } from "../components/GuidedTour";
+import { TourHelpButton } from "../components/TourHelpButton";
+
+const LIBRARY_TOUR: TourStep[] = [
+  { target: "library-tabs", title: "4 secciones", body: "Para ti, Libros, Frases y Filosofías — cambiá entre ellas acá." },
+  { target: "library-search", title: "Buscar", body: "Buscá por título, autor o texto en toda la Biblioteca." },
+  { target: "library-content", title: "Lo de hoy", body: "El contenido cambia según la pestaña elegida — cada lectura o dosis completada manda un impulso real a su área." },
+];
 
 /**
  * "Alimento para tu cerebro" — rediseño de /library (Fase 1: portada con 4
@@ -28,6 +36,7 @@ export function Library() {
 
   const [tab, setTab] = useState<LibraryTab>("PARA_TI");
   const [search, setSearch] = useState("");
+  const [tourReplay, setTourReplay] = useState(0);
 
   const searching = search.trim().length > 0;
   const searchResults = useMemo(() => (entries ?? []).filter((e) => matchesLibrarySearch(e, search)), [entries, search]);
@@ -65,22 +74,26 @@ export function Library() {
             />
           </div>
 
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar título, autor o texto…"
-            style={{
-              width: 280,
-              height: 44,
-              borderRadius: 12,
-              padding: "0 14px",
-              fontFamily: NEURAL_FONT_BODY,
-              fontSize: 14,
-              color: "#FFFFFF",
-              background: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(255,255,255,0.14)",
-            }}
-          />
+          <div className="flex items-center gap-2">
+            <TourHelpButton onClick={() => setTourReplay((n) => n + 1)} />
+            <input
+              data-tour="library-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar título, autor o texto…"
+              style={{
+                width: 280,
+                height: 44,
+                borderRadius: 12,
+                padding: "0 14px",
+                fontFamily: NEURAL_FONT_BODY,
+                fontSize: 14,
+                color: "#FFFFFF",
+                background: "rgba(255,255,255,0.05)",
+                border: "1px solid rgba(255,255,255,0.14)",
+              }}
+            />
+          </div>
         </div>
 
         {searching ? (
@@ -101,21 +114,25 @@ export function Library() {
           </div>
         ) : (
           <>
-            <LibraryTabs active={tab} onChange={setTab} />
+            <div data-tour="library-tabs">
+              <LibraryTabs active={tab} onChange={setTab} />
+            </div>
 
             {!entries || !resonance || resonance.isLoading ? (
               <p style={{ color: NEURAL_TEXT_SECONDARY, fontFamily: NEURAL_FONT_BODY, fontSize: 13 }}>Cargando Biblioteca…</p>
             ) : (
-              <>
+              <div data-tour="library-content">
                 {tab === "PARA_TI" && <ParaTiTab resonance={resonance} entries={entries} />}
                 {tab === "LIBROS" && <LibrosTab books={books} />}
                 {tab === "FRASES" && <FrasesTab quotes={quotes} />}
                 {tab === "FILOSOFIAS" && <FilosofiasTab schools={schools ?? []} />}
-              </>
+              </div>
             )}
           </>
         )}
       </div>
+
+      {entries && <GuidedTour key={tourReplay} tourId="library-page" steps={LIBRARY_TOUR} forceStart={tourReplay > 0} />}
     </div>
   );
 }

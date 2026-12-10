@@ -11,6 +11,15 @@ import { useJournalEntries } from "../api/journal";
 import { DIARIO_SECTION_COLORS, type DiarioSection } from "../domain";
 import { todayISO } from "../lib/date";
 import { NEURAL_CYAN, NEURAL_CYAN_SOFT, NEURAL_BG, NEURAL_CARD_BORDER, NEURAL_TEXT, NEURAL_TEXT_SECONDARY } from "../components/NeuralCore/tokens";
+import { GuidedTour, type TourStep } from "../components/GuidedTour";
+import { TourHelpButton } from "../components/TourHelpButton";
+
+const JOURNAL_TOUR: TourStep[] = [
+  { target: "journal-tabs", title: "Elegí qué registrar", body: "4 registros separados: emocional, conocimientos, gratitud y flow." },
+  { target: "journal-writing-card", title: "Completá el de hoy", body: "Acá escribís el registro de la sección que elegiste arriba." },
+  { target: "journal-side-panel", title: "Tu semana", body: "El contexto de esta sección: la semana y el historial más reciente." },
+  { target: "journal-view-all", title: "Historial completo", body: "Desde acá accedés a todos tus registros anteriores de esta sección." },
+];
 
 const VIEW_ALL_LABEL: Record<DiarioSection, string> = {
   emotion: "Ver todos los registros",
@@ -36,6 +45,7 @@ export function Journal() {
   // quedarse en el rosa fijo de la pestaña — EmotionWizard avisa acá apenas
   // se elige una (o se vuelve a null al pedir "Nuevo registro").
   const [emotionColor, setEmotionColor] = useState<string | null>(null);
+  const [tourReplay, setTourReplay] = useState(0);
 
   const today = todayISO();
   const { data: todayEntries } = useJournalEntries({ from: today, to: today });
@@ -67,14 +77,18 @@ export function Journal() {
               Escribir lo que vives es entrenar a tu cerebro para entenderlo.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setHistoryOpen(section)}
-            className="shrink-0 text-sm font-semibold"
-            style={{ color: NEURAL_CYAN }}
-          >
-            {VIEW_ALL_LABEL[section]} →
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <TourHelpButton onClick={() => setTourReplay((n) => n + 1)} />
+            <button
+              type="button"
+              data-tour="journal-view-all"
+              onClick={() => setHistoryOpen(section)}
+              className="text-sm font-semibold"
+              style={{ color: NEURAL_CYAN }}
+            >
+              {VIEW_ALL_LABEL[section]} →
+            </button>
+          </div>
         </div>
 
         <SectionIntro
@@ -92,11 +106,14 @@ export function Journal() {
           }}
         />
 
-        <DiarioTabs active={section} onChange={setSection} hasEntryToday={hasEntryToday} />
+        <div data-tour="journal-tabs">
+          <DiarioTabs active={section} onChange={setSection} hasEntryToday={hasEntryToday} />
+        </div>
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.55fr_1fr]">
           <div
             key={section}
+            data-tour="journal-writing-card"
             className="micro-view-in rounded-[24px] p-6 sm:p-8"
             style={{
               background: `linear-gradient(160deg, ${color}14, rgba(11,15,40,0.55))`,
@@ -111,13 +128,15 @@ export function Journal() {
             {section === "flow" && <FlowCard />}
           </div>
 
-          <div key={`${section}-panel`} className="micro-view-in">
+          <div key={`${section}-panel`} className="micro-view-in" data-tour="journal-side-panel">
             <JournalSidePanel section={section} onOpenHistory={() => setHistoryOpen(section)} />
           </div>
         </div>
       </div>
 
       {historyOpen && <JournalHistoryModal kind={historyOpen} onClose={() => setHistoryOpen(null)} />}
+
+      <GuidedTour key={tourReplay} tourId="journal-page" steps={JOURNAL_TOUR} forceStart={tourReplay > 0} />
     </div>
   );
 }
