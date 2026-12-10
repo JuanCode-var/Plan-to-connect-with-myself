@@ -14,6 +14,18 @@ import {
 import { useCreateHabit } from "../api/habits";
 import { useCompass } from "../api/compass";
 import { WeekdaySelector } from "./WeekdaySelector";
+import { GuidedTour, type TourStep } from "./GuidedTour";
+import { TourHelpButton } from "./TourHelpButton";
+
+const HABIT_FORM_TOUR: TourStep[] = [
+  { target: "habit-form-name", title: "Nombre", body: "Corto y concreto: \"Leer 10 páginas\", no \"ser una persona que lee\"." },
+  { target: "habit-form-me-convierte", title: "¿En quién te convierte?", body: "Completá \"Alguien que…\" — es la frase que vas a ver cada vez que sostengas este hábito." },
+  { target: "habit-form-category", title: "Categoría", body: "El área de tu vida a la que pertenece — así se agrupa en tu mapa cerebral de identidad." },
+  { target: "habit-form-priority", title: "Prioridad", body: "Qué tan importante es resolver esto hoy. No cambia el área, solo la urgencia." },
+  { target: "habit-form-specification", title: "Especificación", body: "El detalle concreto de qué hacer — lo que vas a leer cuando dudes si ya lo cumpliste." },
+  { target: "habit-form-weekdays", title: "Días de la semana", body: "Si no es todos los días, elegí cuáles. Los demás días no cuentan ni suman ni restan tu %." },
+  { target: "habit-form-submit", title: "Listo", body: "Creá el hábito y va a aparecer directo en tu lista de hoy." },
+];
 
 export function HabitForm({
   onCreated,
@@ -41,6 +53,7 @@ export function HabitForm({
   const [identityId, setIdentityId] = useState("");
   const [minimalVersion, setMinimalVersion] = useState("");
   const [activeWeekdays, setActiveWeekdays] = useState<number[] | null>(null);
+  const [tourReplay, setTourReplay] = useState(0);
   const createHabit = useCreateHabit();
   const { data: compass } = useCompass();
 
@@ -79,11 +92,15 @@ export function HabitForm({
       className="panel-expand-in flex flex-col gap-3 rounded-xl border p-4"
       style={{ background: NEURAL_CARD_BG, borderColor: NEURAL_CARD_BORDER }}
     >
-      <h2 className="font-display font-semibold">Nuevo hábito</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-display font-semibold">Nuevo hábito</h2>
+        <TourHelpButton onClick={() => setTourReplay((n) => n + 1)} label="Guía" />
+      </div>
 
       <label className="flex flex-col gap-1 text-sm" style={{ color: NEURAL_TEXT_SECONDARY }}>
         Nombre
         <input
+          data-tour="habit-form-name"
           className="rounded-lg border p-2"
           style={{ background: NEURAL_BG, borderColor: NEURAL_CARD_BORDER, color: NEURAL_TEXT }}
           value={name}
@@ -94,7 +111,7 @@ export function HabitForm({
 
       <label className="flex flex-col gap-1 text-sm" style={{ color: NEURAL_TEXT_SECONDARY }}>
         ¿En quién te convierte este hábito?
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2" data-tour="habit-form-me-convierte">
           <span className="shrink-0 text-sm" style={{ color: NEURAL_TEXT_SECONDARY }}>
             Alguien que…
           </span>
@@ -127,6 +144,7 @@ export function HabitForm({
       <label className="flex flex-col gap-1 text-sm" style={{ color: NEURAL_TEXT_SECONDARY }}>
         Categoría
         <select
+          data-tour="habit-form-category"
           className="rounded-lg border p-2"
           style={{ background: NEURAL_BG, borderColor: NEURAL_CARD_BORDER, color: NEURAL_TEXT }}
           value={category}
@@ -143,6 +161,7 @@ export function HabitForm({
       <label className="flex flex-col gap-1 text-sm" style={{ color: NEURAL_TEXT_SECONDARY }}>
         Prioridad
         <select
+          data-tour="habit-form-priority"
           className="rounded-lg border p-2"
           style={{ background: NEURAL_BG, borderColor: NEURAL_CARD_BORDER, color: NEURAL_TEXT }}
           value={priority}
@@ -159,6 +178,7 @@ export function HabitForm({
       <label className="flex flex-col gap-1 text-sm" style={{ color: NEURAL_TEXT_SECONDARY }}>
         Especificación
         <textarea
+          data-tour="habit-form-specification"
           className="rounded-lg border p-2"
           style={{ background: NEURAL_BG, borderColor: NEURAL_CARD_BORDER, color: NEURAL_TEXT }}
           value={specification}
@@ -168,7 +188,7 @@ export function HabitForm({
         />
       </label>
 
-      <div className="flex flex-col gap-1 text-sm" style={{ color: NEURAL_TEXT_SECONDARY }}>
+      <div className="flex flex-col gap-1 text-sm" style={{ color: NEURAL_TEXT_SECONDARY }} data-tour="habit-form-weekdays">
         Días de la semana
         <WeekdaySelector value={activeWeekdays} onChange={setActiveWeekdays} />
       </div>
@@ -207,12 +227,15 @@ export function HabitForm({
 
       <button
         type="submit"
+        data-tour="habit-form-submit"
         disabled={createHabit.isPending}
         className="self-start rounded-lg px-3 py-1.5 text-sm font-semibold"
         style={{ background: NEURAL_CYAN, color: NEURAL_BG }}
       >
         Crear hábito
       </button>
+
+      <GuidedTour key={tourReplay} tourId="habit-form" steps={HABIT_FORM_TOUR} forceStart={tourReplay > 0} />
     </form>
   );
 }

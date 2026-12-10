@@ -11,8 +11,36 @@ import { HabitIdentityHero } from "../components/HabitIdentityHero";
 import { HabitIdentityGrid } from "../components/HabitIdentityGrid";
 import { HabitDetailPanel } from "../components/HabitDetailPanel";
 import { NEURAL_BG, NEURAL_CYAN, NEURAL_PRIORITY_COLORS, NEURAL_TEXT, NEURAL_TEXT_SECONDARY } from "../components/NeuralCore/tokens";
+import { GuidedTour, type TourStep } from "../components/GuidedTour";
+import { TourHelpButton } from "../components/TourHelpButton";
 
 type View = "identidad" | "momento";
+
+// Tour de la página (ver GuidedTour.tsx) — 1 paso por concepto clave, en el
+// orden en que alguien nuevo necesitaría entenderlos. El de "+ Nuevo hábito"
+// va primero porque es la acción que trae a la gente acá.
+const HABITS_PAGE_TOUR: TourStep[] = [
+  {
+    target: "habits-new-button",
+    title: "Creá un hábito nuevo",
+    body: "Acá arrancás: le ponés nombre, elegís el área de tu vida y definís cuándo hacerlo.",
+  },
+  {
+    target: "habits-view-switcher",
+    title: "Dos formas de ver tus hábitos",
+    body: "\"Por identidad\" los agrupa según en quién te están convirtiendo. \"Por momento del día\" los agrupa en mañana/día/noche/cierre, como una lista de tareas.",
+  },
+  {
+    target: "habits-identity-hero",
+    title: "Tu mapa cerebral",
+    body: "Cada región se enciende según cuánto estás sosteniendo los hábitos de esa área. Tocá una para enfocarte en ella.",
+  },
+  {
+    target: "habits-identity-grid",
+    title: "Tus 6 áreas",
+    body: "Cada tarjeta es un área de tu vida. Si está vacía, te va a ofrecer crear ahí tu primer hábito.",
+  },
+];
 
 function ViewSwitcher({ view, onChange }: { view: View; onChange: (v: View) => void }) {
   return (
@@ -164,6 +192,7 @@ export function Habits() {
   const [formPrefill, setFormPrefill] = useState<{ name: string; specification: string } | undefined>(undefined);
   const [moment, setMoment] = useState<HabitMoment>(HABIT_MOMENTS[0]);
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
+  const [tourReplay, setTourReplay] = useState(0);
 
   // ?vista=identidad|momento, recordada en la URL (Paso 3 del rediseño de
   // identidad) — "identidad" es la vista principal por defecto.
@@ -218,14 +247,18 @@ export function Habits() {
               Cada hábito es una acción de la persona en la que te estás convirtiendo.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => (showForm ? setShowForm(false) : openForm())}
-            className="shrink-0 rounded-xl px-4 py-2.5 text-sm font-bold"
-            style={{ background: NEURAL_CYAN, color: "#070B1F" }}
-          >
-            {showForm ? "Cerrar" : "+ Nuevo hábito"}
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <TourHelpButton onClick={() => setTourReplay((n) => n + 1)} />
+            <button
+              type="button"
+              data-tour="habits-new-button"
+              onClick={() => (showForm ? setShowForm(false) : openForm())}
+              className="shrink-0 rounded-xl px-4 py-2.5 text-sm font-bold"
+              style={{ background: NEURAL_CYAN, color: "#070B1F" }}
+            >
+              {showForm ? "Cerrar" : "+ Nuevo hábito"}
+            </button>
+          </div>
         </div>
 
         {showForm && (
@@ -242,17 +275,23 @@ export function Habits() {
 
         {habits && (
           <>
-            <HabitIdentityHero habits={habits} selectedArea={selectedArea} onSelectArea={handleAreaChange} onOpenDetail={setDetailHabitId} />
+            <div data-tour="habits-identity-hero">
+              <HabitIdentityHero habits={habits} selectedArea={selectedArea} onSelectArea={handleAreaChange} onOpenDetail={setDetailHabitId} />
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <ViewSwitcher view={view} onChange={setView} />
+              <div data-tour="habits-view-switcher">
+                <ViewSwitcher view={view} onChange={setView} />
+              </div>
               <span className="text-sm" style={{ color: NEURAL_TEXT_SECONDARY }}>
                 Toca un hábito para ver en quién te convierte
               </span>
             </div>
 
             {view === "identidad" ? (
-              <HabitIdentityGrid habits={habits} selectedArea={selectedArea} onOpenDetail={setDetailHabitId} onCreateInArea={openForm} />
+              <div data-tour="habits-identity-grid">
+                <HabitIdentityGrid habits={habits} selectedArea={selectedArea} onOpenDetail={setDetailHabitId} onCreateInArea={openForm} />
+              </div>
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -268,6 +307,8 @@ export function Habits() {
       </div>
 
       {detailHabit && <HabitDetailPanel habit={detailHabit} onClose={() => setDetailHabitId(null)} />}
+
+      {habits && <GuidedTour key={tourReplay} tourId="habits-page" steps={HABITS_PAGE_TOUR} forceStart={tourReplay > 0} />}
     </div>
   );
 }
