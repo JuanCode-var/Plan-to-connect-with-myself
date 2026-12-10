@@ -20,8 +20,18 @@ export default defineConfig({
     // HashRouter (ver main.tsx): todo lo que importa para el ruteo va
     // después del "#", así que cualquier ruta real que el service worker
     // intercepte siempre es, en los hechos, la misma página.
+    //
+    // `injectRegister: false`: el script que el plugin inyecta solo por su
+    // cuenta (`registerSW.js`) apenas registra el service worker — nunca
+    // revisa si hay una versión nueva ni recarga la página cuando la hay.
+    // Para que "autoUpdate" realmente actualice la app instalada (en vez de
+    // quedarse pegada en una versión vieja para siempre, que es justo lo
+    // que pasó probando esto en un celular real) hace falta llamar a
+    // `registerSW({ immediate: true })` del módulo virtual a mano — ver
+    // main.tsx.
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Evolving Mind',
