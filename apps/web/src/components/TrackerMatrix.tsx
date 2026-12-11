@@ -11,8 +11,10 @@ import { randomLibraryEntry, useLibrary } from "../api/library";
 import { useSetLogStatus } from "../api/tracking";
 import type { CycleLogs, HabitLog } from "../api/tracking";
 import { useCompass } from "../api/compass";
+import { useHabitsCatalog, type Habit } from "../api/habits";
 import { useLearnings, useSuggestedLearning } from "../api/microActions";
 import { ApplyLearningModal } from "./ApplyLearningModal";
+import { HabitDetailPanel } from "./HabitDetailPanel";
 import { markApplyLearningShownToday, wasApplyLearningShownToday } from "../lib/applyLearningTriggers";
 import { buildPostponedMessage } from "../lib/compassMessages";
 import { markMessageShownToday, wasMessageShownToday } from "../lib/compassTriggers";
@@ -23,13 +25,88 @@ import {
   toDateOnlyISO,
 } from "../lib/completion";
 import { calculateCurrentStreak } from "../lib/streak";
-import { todayISO } from "../lib/date";
+import { addDaysISO, todayISO } from "../lib/date";
 import { showToast } from "../lib/toast";
 import { firstName } from "../lib/greeting";
 import { useAuth } from "../lib/useAuth";
 import { LightningIcon } from "./LightningIcon";
+import { AREA_OF_CATEGORY, BRAIN_AREA_COLOR, BRAIN_AREA_LABEL } from "./NeuralCore/brainTokens";
+import { NEURAL_IMPULSE_POINTS, NEURAL_PRIORITY_COLORS, NEURAL_TEXT_SECONDARY } from "./NeuralCore/tokens";
 
 type NaMenuState = { habitId: string; date: string; x: number; y: number } | null;
+
+// ═══════════════ Vista móvil (mockups 19-19d) ═══════════════
+// Reemplaza SOLO la tabla de escritorio en pantallas chicas — pedido
+// explícito: el resto de /tracker (encabezado de la página, Cerebro
+// Interactivo, controles de ciclo) queda sin tocar. Vive en este mismo
+// archivo (no uno aparte) para reusar `effectiveStatus`/`handleToggle` tal
+// cual, mismo criterio que CerebroWidget.tsx con su rama de escritorio y de
+// celular.
+
+const WEEKDAY_LETTERS = ["D", "L", "M", "M", "J", "V", "S"];
+const WEEKDAY_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const MONTH_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+function formatHeaderDate(dateISO: string): string {
+  const [year, month, day] = dateISO.split("-").map(Number);
+  const d = new Date(year, month - 1, day);
+  return `${WEEKDAY_SHORT[d.getDay()]} ${day} ${MONTH_SHORT[month - 1]}`;
+}
+
+/** Lunes (local, sin UTC) de la semana calendario que contiene `dateISO`. */
+function mondayOfWeek(dateISO: string): string {
+  const [year, month, day] = dateISO.split("-").map(Number);
+  const weekday = new Date(year, month - 1, day).getDay(); // 0=domingo
+  const deltaToMonday = weekday === 0 ? -6 : 1 - weekday;
+  return addDaysISO(dateISO, deltaToMonday);
+}
+
+type ImpulseStats = { totalHabits: number; doneHabits: number; totalImpulses: number; earnedImpulses: number; percent: number };
+
+function impulseStatsForDate(
+  habits: Habit[],
+  date: string,
+  effectiveStatus: (habitId: string, date: string) => LogStatus,
+): ImpulseStats {
+  let totalHabits = 0;
+  let doneHabits = 0;
+  let totalImpulses = 0;
+  let earnedImpulses = 0;
+  for (const habit of habits) {
+    if (!habit.active || !isDateCountableForHabit(habit, date)) continue;
+    totalHabits += 1;
+    const points = NEURAL_IMPULSE_POINTS[habit.priority];
+    totalImpulses += points;
+    if (effectiveStatus(habit.id, date) === "DONE") {
+      doneHabits += 1;
+      earnedImpulses += points;
+    }
+  }
+  const percent = totalImpulses > 0 ? Math.round((earnedImpulses / totalImpulses) * 100) : 0;
+  return { totalHabits, doneHabits, totalImpulses, earnedImpulses, percent };
+}
+
+const CORE_STATE_LEVELS = [
+  { min: 100, label: "PLENO", color: "#FDE68A", glow: true },
+  { min: 87, label: "FLOW", color: "#A78BFA", glow: true },
+  { min: 58, label: "ENFOQUE", color: "#38BDF8", glow: false },
+  { min: 29, label: "DESPERTAR", color: "#22D3EE", glow: false },
+  { min: 0, label: "LATENTE", color: "#64748B", glow: false },
+] as const;
+
+function coreStateForPercent(percent: number) {
+  return CORE_STATE_LEVELS.find((lvl) => percent >= lvl.min)!;
+}
+
+/** "Faltan X impulsos para Enfoque" — null al 100% (ahí va el mensaje fijo de "Núcleo pleno"). */
+function nextStateMessage(stats: ImpulseStats): string | null {
+  if (stats.percent >= 100) return null;
+  const next = [...CORE_STATE_LEVELS].reverse().find((lvl) => lvl.min > stats.percent && lvl.min > 0);
+  if (!next) return null;
+  const neededImpulses = Math.ceil((next.min / 100) * stats.totalImpulses) - stats.earnedImpulses;
+  const label = next.label === "DESPERTAR" ? "Despertar" : next.label === "ENFOQUE" ? "Enfoque" : next.label === "FLOW" ? "Flow" : "Pleno";
+  return `Faltan ${Math.max(1, neededImpulses)} impulso${neededImpulses === 1 ? "" : "s"} para ${label}`;
+}
 
 function formatDayHeader(dateISO: string): string {
   const [, month, day] = dateISO.split("-");
@@ -215,12 +292,90 @@ export function TrackerMatrix({ cycleId, data }: { cycleId: string; data: CycleL
     dayRates.set(date, calculateCompletionRate(statuses));
   }
 
+  // ───── Vista móvil (mockups 19-19d) ─────
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [collapsedMoments, setCollapsedMoments] = useState<Partial<Record<HabitMoment, boolean>>>({});
+  const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
+  // Mismo catálogo que /habits (ver HabitDetailPanel.tsx, que necesita
+  // CatalogHabit — percent/stage/last30 — no el Habit más simple que ya
+  // trae CycleLogs). Si la persona ya visitó Hábitos esta sesión, React
+  // Query sirve esto de caché, sin pedirlo de nuevo.
+  const { data: catalogHabits } = useHabitsCatalog();
+  const detailCatalogHabit = detailHabitId ? catalogHabits?.find((h) => h.id === detailHabitId) : undefined;
+
+  const monday = mondayOfWeek(selectedDate);
+  const weekDates = Array.from({ length: 7 }, (_, i) => addDaysISO(monday, i));
+  const neuralStats = impulseStatsForDate(habits, selectedDate, effectiveStatus);
+  const coreState = coreStateForPercent(neuralStats.percent);
+  const stateMessage = nextStateMessage(neuralStats);
+
+  const momentGroups = HABIT_MOMENTS.map((moment) => {
+    const momentHabits = habits
+      .filter((h) => h.active && h.moment === moment && isDateCountableForHabit(h, selectedDate))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    const doneCount = momentHabits.filter((h) => effectiveStatus(h.id, selectedDate) === "DONE").length;
+    return { moment, habits: momentHabits, doneCount, isComplete: momentHabits.length > 0 && doneCount === momentHabits.length };
+  }).filter((g) => g.habits.length > 0);
+
+  // Plegado automático 0,9s después de completar un grupo (se puede volver a
+  // abrir a mano) — comparado contra la vuelta anterior vía una key simple
+  // (no el objeto entero, que es nuevo en cada render) para no reprogramar
+  // el timeout en cada tecla/toggle que no cambia el patrón de completos.
+  const completionKey = momentGroups.map((g) => (g.isComplete ? "1" : "0")).join("");
+  const previousCompletionKey = useRef("");
+  useEffect(() => {
+    const timers: number[] = [];
+    momentGroups.forEach((g, i) => {
+      const wasComplete = previousCompletionKey.current[i] === "1";
+      if (g.isComplete && !wasComplete) {
+        const t = window.setTimeout(() => {
+          setCollapsedMoments((prev) => ({ ...prev, [g.moment]: true }));
+        }, 900);
+        timers.push(t);
+      }
+    });
+    previousCompletionKey.current = completionKey;
+    return () => timers.forEach(window.clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [completionKey]);
+
+  // Pulso de escala del anillo (0,6s) cada vez que cambian los impulsos
+  // ganados del día seleccionado — se salta el primer render (no es un
+  // "logro" recién llegar a la pantalla, solo al marcar algo).
+  const [ringPulsing, setRingPulsing] = useState(false);
+  const previousEarnedRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (previousEarnedRef.current !== null && previousEarnedRef.current !== neuralStats.earnedImpulses) {
+      setRingPulsing(true);
+      const t = window.setTimeout(() => setRingPulsing(false), 600);
+      previousEarnedRef.current = neuralStats.earnedImpulses;
+      return () => window.clearTimeout(t);
+    }
+    previousEarnedRef.current = neuralStats.earnedImpulses;
+  }, [neuralStats.earnedImpulses]);
+
+  function handleToggleMobile(habitId: string) {
+    const wasDone = effectiveStatus(habitId, selectedDate) === "DONE";
+    handleToggle(habitId, selectedDate);
+    if (!wasDone && "vibrate" in navigator) {
+      try {
+        navigator.vibrate(10);
+      } catch {
+        // Algunos navegadores lo bloquean según el contexto (ej. sin
+        // interacción reciente) — no es grave si no vibra.
+      }
+    }
+  }
+
   return (
     // `key={cycleId}` fuerza un remount (y por lo tanto la animación de
     // entrada) cada vez que se cambia de ciclo con CycleSelector — sin esto,
     // React reconciliaría el mismo <div> y la tabla cambiaría de contenido
     // de golpe en vez de sentirse como una vista nueva.
     <div key={cycleId} className="panel-card-in relative">
+      {/* Escritorio: tabla original, sin cambios (pedido explícito: "solo
+          la tabla de los hábitos es lo que vamos a cambiar [en celular]"). */}
+      <div className="hidden md:block">
       <div className="mb-2 flex items-center justify-end gap-1.5">
         <button
           type="button"
@@ -455,6 +610,167 @@ export function TrackerMatrix({ cycleId, data }: { cycleId: string; data: CycleL
           </tfoot>
         </table>
       </div>
+      </div>
+
+      {/* Celular: tarjetas (mockups 19-19d) en vez de la tabla de arriba. */}
+      <div className="flex flex-col gap-4 md:hidden">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-2xl font-bold" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif", color: "var(--text)" }}>
+            Seguimiento
+          </h2>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedDate((d) => addDaysISO(d, -1))}
+              aria-label="Día anterior"
+              className="flex h-9 w-9 items-center justify-center rounded-full border text-base font-bold"
+              style={{ borderColor: "var(--border)", color: "var(--text)" }}
+            >
+              ‹
+            </button>
+            <span className="text-sm font-semibold whitespace-nowrap" style={{ color: "var(--text)" }}>
+              {formatHeaderDate(selectedDate)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedDate((d) => addDaysISO(d, 1))}
+              aria-label="Día siguiente"
+              className="flex h-9 w-9 items-center justify-center rounded-full border text-base font-bold"
+              style={{ borderColor: "var(--border)", color: "var(--text)" }}
+            >
+              ›
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between">
+          {weekDates.map((date) => {
+            const dayStats = impulseStatsForDate(habits, date, effectiveStatus);
+            const isSelected = date === selectedDate;
+            const isToday = date === today;
+            const isFuture = date > today;
+            const [, , dayNum] = date.split("-");
+            const ringColor = coreStateForPercent(dayStats.percent).color;
+            return (
+              <button
+                key={date}
+                type="button"
+                onClick={() => setSelectedDate(date)}
+                className="flex flex-col items-center gap-1"
+                aria-label={`${WEEKDAY_SHORT[new Date(date).getDay()]} ${Number(dayNum)}, ${dayStats.percent}% cumplido`}
+                aria-pressed={isSelected}
+              >
+                <span
+                  className="relative flex h-[34px] w-[34px] items-center justify-center rounded-full text-xs font-bold"
+                  style={{
+                    background: isFuture
+                      ? "transparent"
+                      : `conic-gradient(${ringColor} ${dayStats.percent}%, rgba(255,255,255,.12) 0)`,
+                    border: isFuture ? "2px dashed rgba(255,255,255,.25)" : isSelected ? "2px solid #ffffff" : "2px solid transparent",
+                    color: "var(--text)",
+                  }}
+                >
+                  <span
+                    className="flex h-[26px] w-[26px] items-center justify-center rounded-full"
+                    style={{ background: isToday ? "#0c192e" : "var(--bg)" }}
+                  >
+                    {Number(dayNum)}
+                  </span>
+                </span>
+                <span className="text-[10px] font-semibold" style={{ color: "var(--text-2)" }}>
+                  {WEEKDAY_LETTERS[new Date(date).getDay()]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          className={`flex items-center gap-4 rounded-[22px] p-4 ${ringPulsing ? "ring-pulse" : ""}`}
+          style={{ background: "linear-gradient(135deg, rgba(34,211,238,.1), rgba(34,211,238,.02))", border: "1px solid rgba(34,211,238,.22)" }}
+        >
+          <span
+            className="relative flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full"
+            style={{
+              background: `conic-gradient(${coreState.color} ${neuralStats.percent}%, rgba(255,255,255,.1) 0)`,
+              boxShadow: coreState.glow ? `0 0 22px ${coreState.color}88` : undefined,
+            }}
+          >
+            <span className="flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full" style={{ background: "#0B0F28" }}>
+              <span className="font-display text-lg font-bold" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif", color: "var(--text)" }}>
+                {neuralStats.percent}%
+              </span>
+              <span className="text-[9px] font-bold tracking-wide" style={{ color: coreState.color }}>
+                {coreState.label}
+              </span>
+            </span>
+          </span>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+              {neuralStats.doneHabits} de {neuralStats.totalHabits} hábitos
+            </span>
+            <span className="text-xs" style={{ color: "var(--text-2)" }}>
+              {neuralStats.earnedImpulses} de {neuralStats.totalImpulses} impulsos
+            </span>
+            <span className="mt-1 text-xs font-semibold" style={{ color: "#22D3EE" }}>
+              {stateMessage ?? "Núcleo pleno. Hoy cumpliste todo."}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-xs">
+          <span style={{ color: "var(--text-2)" }}>Toca para marcar</span>
+          <span className="flex items-center gap-2.5 font-semibold" style={{ color: "var(--text-2)" }}>
+            <span style={{ color: NEURAL_PRIORITY_COLORS.ALTA }}>●●● +3</span>
+            <span>·</span>
+            <span style={{ color: NEURAL_PRIORITY_COLORS.MEDIA }}>●● +2</span>
+            <span>·</span>
+            <span style={{ color: NEURAL_PRIORITY_COLORS.BAJA }}>● +1</span>
+          </span>
+        </div>
+
+        {momentGroups.map(({ moment, habits: momentHabits, doneCount, isComplete }) => {
+          const collapsed = collapsedMoments[moment] ?? false;
+          return (
+            <div key={moment} className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setCollapsedMoments((prev) => ({ ...prev, [moment]: !collapsed }))}
+                className="flex items-center justify-between py-1"
+                aria-expanded={!collapsed}
+              >
+                <span
+                  className="text-[13px] font-bold tracking-[0.08em] uppercase"
+                  style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif", color: "#C4B5FD" }}
+                >
+                  {HABIT_MOMENT_LABELS[moment]}
+                </span>
+                <span className="flex items-center gap-1.5 text-xs font-bold" style={{ color: isComplete ? "#FDE68A" : "var(--text-2)" }}>
+                  {isComplete ? "✓ Completo" : `${doneCount}/${momentHabits.length}`}
+                  <span style={{ transform: collapsed ? "rotate(-90deg)" : undefined, display: "inline-block", transition: "transform 200ms" }}>
+                    ⌄
+                  </span>
+                </span>
+              </button>
+
+              {!collapsed && (
+                <div className="flex flex-col gap-2">
+                  {momentHabits.map((habit) => (
+                    <MobileHabitRow
+                      key={habit.id}
+                      habit={habit}
+                      done={effectiveStatus(habit.id, selectedDate) === "DONE"}
+                      locked={isDateLockedForHabit(moment, selectedDate, today)}
+                      onToggle={() => handleToggleMobile(habit.id)}
+                      onOpenDetail={() => setDetailHabitId(habit.id)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
       {naMenu && (
         <NaMenu
@@ -474,7 +790,136 @@ export function TrackerMatrix({ cycleId, data }: { cycleId: string; data: CycleL
           onClose={() => setPendingApplyHabitId(undefined)}
         />
       )}
+
+      {detailCatalogHabit && <HabitDetailPanel habit={detailCatalogHabit} onClose={() => setDetailHabitId(null)} />}
     </div>
+  );
+}
+
+function MobileHabitRow({
+  habit,
+  done,
+  locked,
+  onToggle,
+  onOpenDetail,
+}: {
+  habit: Habit;
+  done: boolean;
+  locked: boolean;
+  onToggle: () => void;
+  onOpenDetail: () => void;
+}) {
+  const longPressTimer = useRef<number | null>(null);
+  const longPressTriggered = useRef(false);
+  const [justMarked, setJustMarked] = useState(false);
+  const previousDone = useRef(done);
+
+  useEffect(() => {
+    if (!previousDone.current && done) {
+      setJustMarked(true);
+      const t = window.setTimeout(() => setJustMarked(false), 900);
+      previousDone.current = done;
+      return () => window.clearTimeout(t);
+    }
+    previousDone.current = done;
+  }, [done]);
+
+  const area = AREA_OF_CATEGORY[habit.category];
+  const areaColor = BRAIN_AREA_COLOR[area];
+  const points = NEURAL_IMPULSE_POINTS[habit.priority];
+  const priorityColor = NEURAL_PRIORITY_COLORS[habit.priority];
+
+  function clearLongPressTimer() {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  }
+
+  function handlePointerDown() {
+    if (locked) return;
+    longPressTriggered.current = false;
+    longPressTimer.current = window.setTimeout(() => {
+      longPressTriggered.current = true;
+      onOpenDetail();
+    }, 500);
+  }
+
+  function handlePointerUp(e: React.SyntheticEvent) {
+    clearLongPressTimer();
+    if (longPressTriggered.current) {
+      e.preventDefault();
+    }
+  }
+
+  function handleClick() {
+    if (locked) return;
+    if (longPressTriggered.current) {
+      longPressTriggered.current = false;
+      return;
+    }
+    onToggle();
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={locked}
+      onClick={handleClick}
+      onTouchStart={handlePointerDown}
+      onTouchEnd={handlePointerUp}
+      onTouchCancel={clearLongPressTimer}
+      onTouchMove={clearLongPressTimer}
+      onMouseDown={handlePointerDown}
+      onMouseUp={handlePointerUp}
+      onMouseLeave={clearLongPressTimer}
+      aria-pressed={done}
+      aria-label={`${habit.name}. Estado: ${done ? "cumplido" : "pendiente"}. ${points} impulso${points === 1 ? "" : "s"}.`}
+      className="relative flex min-h-[62px] w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors"
+      style={{
+        background: done ? `linear-gradient(135deg, ${areaColor}22, rgba(255,255,255,.02))` : "rgba(255,255,255,.035)",
+        borderColor: done ? `${areaColor}55` : "rgba(255,255,255,.08)",
+      }}
+    >
+      {justMarked && (
+        <span
+          className="rise-fade-out absolute top-1 right-3 text-sm font-bold"
+          style={{ color: "#22D3EE" }}
+          aria-hidden
+        >
+          +{points}
+        </span>
+      )}
+
+      <span
+        className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border-2 transition-all"
+        style={{
+          borderColor: areaColor,
+          background: done ? areaColor : "transparent",
+          boxShadow: done ? `0 0 10px ${areaColor}99` : undefined,
+        }}
+        aria-hidden
+      >
+        {done && <span style={{ color: "#070B1F", fontSize: 14, fontWeight: 700 }}>✓</span>}
+      </span>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[15px] font-semibold" style={{ color: done ? NEURAL_TEXT_SECONDARY : "var(--text)" }}>
+          {habit.name}
+        </span>
+        <span className="flex items-center gap-1.5 text-xs">
+          <span style={{ color: areaColor }}>{BRAIN_AREA_LABEL[area]}</span>
+          <span style={{ color: priorityColor }}>{"●".repeat(points)}</span>
+        </span>
+      </div>
+
+      <span
+        className="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold"
+        style={{ background: done ? "#22D3EE" : "rgba(255,255,255,.08)", color: done ? "#070B1F" : "var(--text-2)" }}
+      >
+        +{points}
+      </span>
+    </button>
   );
 }
 

@@ -123,6 +123,25 @@ body {
   pointer-events: none;
 }
 
+/* Vista móvil de Seguimiento (mockups 19-19d, TrackerMatrix.tsx): el anillo
+   de carga neuronal "pulsa" al marcar cualquier hábito, y un "+N" sube y se
+   desvanece sobre la fila recién marcada. */
+@keyframes ring-pulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.ring-pulse {
+  animation: ring-pulse 600ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes rise-fade-out {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-18px); }
+}
+.rise-fade-out {
+  animation: rise-fade-out 900ms ease-out forwards;
+}
+
 /* Scroll horizontal de la tabla de /tracker (TrackerMatrix.tsx): más grueso
    y con el color de marca en vez del scrollbar nativo delgado y casi
    invisible — los botones ◀ Hoy ▶ son la forma principal de moverse entre
