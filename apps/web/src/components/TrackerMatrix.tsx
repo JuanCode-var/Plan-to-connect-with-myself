@@ -276,7 +276,11 @@ export function TrackerMatrix({ cycleId, data }: { cycleId: string; data: CycleL
                   <th
                     key={date}
                     ref={isToday ? todayHeaderRef : undefined}
-                    className="min-w-[44px] border-b p-1 text-center text-xs font-normal"
+                    // Más ancha en celular (pedido explícito: el botón de
+                    // tachar quedaba demasiado apretado para tocarlo bien)
+                    // — en escritorio se mantiene compacta para ver más
+                    // días a la vez con el mouse, que sí apunta preciso.
+                    className="min-w-[52px] border-b p-1 text-center text-xs font-normal sm:min-w-[44px]"
                     style={{
                       background: "var(--surface)",
                       borderColor: "var(--border)",
@@ -568,7 +572,7 @@ function StatusCell({
             ? `Estado: ${statusLabel(status)}. Día cerrado, no se puede modificar.`
             : `Estado: ${statusLabel(status)}. Clic para alternar cumplido/pendiente.`
         }
-        className={`relative flex h-8 w-8 items-center justify-center rounded-full border-2 text-sm font-bold leading-none transition-transform ${celebrating ? "cell-pop" : ""} ${locked ? "cursor-default" : "hover:scale-110 active:scale-95"} ${statusStyles(status)}`}
+        className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-bold leading-none transition-transform sm:h-8 sm:w-8 ${celebrating ? "cell-pop" : ""} ${locked ? "cursor-default" : "hover:scale-110 active:scale-95"} ${statusStyles(status)}`}
       >
         {status === "DONE" ? "✓" : status === "NA" ? "—" : "–"}
       </button>
